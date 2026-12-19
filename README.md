@@ -29,6 +29,7 @@ manifest.json   generated index of all games (see below)
 ```
 
 ## Adding a game
+For a Phaser 4 game, use [PROMPT-TEMPLATE.md](PROMPT-TEMPLATE.md): the official Phaser prompt, verified for Pi, with the factory flow around it.
 
 1. Prompt the local model in Pi. Keep the session — `prompt.md` is
    generated from it in step 3.
