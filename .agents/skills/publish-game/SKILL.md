@@ -6,6 +6,9 @@ description: Package and publish a finished game in the AI Slop Factory repo —
 # Publish a game
 
 Run everything from the repo root. `<slug>` is the game's folder name under `games/`.
+Pi sessions in this repo always run from the root, so the session that
+built the game is a root session and the game's source already sits in
+`games/<slug>/source/`.
 
 Rules: game code is written only by the local model (you) — no human or
 cloud-model code, ever. No site code lives in this repo. Never use a
@@ -18,7 +21,9 @@ specific model name in anything you write; say "a local model" or
    builds. Build its static output into `games/<slug>/play/` with relative
    asset paths (the site embeds it in an iframe).
 2. **prompt.md — generate, never write.** Run
-   `node scripts/extract-prompt.mjs <slug>`. Never hand-write, summarize,
+   `node scripts/extract-prompt.mjs <slug>`. The script resolves root
+   sessions too: it matches the session that references `games/<slug>/`.
+   Never hand-write, summarize,
    or invent prompts. If the script cannot find the Pi session, stop and
    report that — do not create prompt.md yourself.
 3. **meta.json.** Write `games/<slug>/meta.json` with: title, slug, date

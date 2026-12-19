@@ -1,12 +1,32 @@
 # Prompt template — make a game with Phaser 4
 
-Copy the prompt below into Pi, after your own first line (see Factory flow).
-It is the official prompt from phaser.io, verbatim, with the agent set to
-`pi` — verified working on this machine on 2026-12-19: the command installs
-33 Phaser skills into `.agents/skills/`, and Pi discovers them there
-(`skill:phaser4-core` confirmed via `pi --mode rpc --approve`).
+Start Pi in the **repo root** (`~/ai-slop-factory`) — sessions always run
+here. Then paste three things, in order:
+
+1. Your own first line: "Make a game about …"
+2. The factory preamble below.
+3. The official prompt from phaser.io, verbatim (agent already set to `pi`).
+
+The Phaser skills are already installed in this repo's root
+`.agents/skills/` — 33 skills including `phaser4-core`, committed as
+factory tooling, and Pi discovers them from the root (`skill:phaser4-core`
+and `skill:publish-game` both confirmed via `pi --mode rpc --approve`).
+The preamble tells the model to skip the install step and read them there.
 
 ---
+
+Make a game about …
+
+Factory rules for this repo (read first):
+- Create the game in games/<slug>/source/ — pick a kebab-case <slug> for
+  the game. That folder is the empty project folder for the steps below:
+  npm init, src/, index.html and everything game-related live inside it.
+  Nothing game-related goes in the repo root.
+- The Phaser skills are already installed in the repo-root
+  .agents/skills/ (including phaser4-core). Skip step 1 — read the skills
+  from there. If a skill seems missing, the same skills are also in
+  games/<slug>/source/node_modules/phaser/skills after step 2.
+- When the game works, publish it with /skill:publish-game <slug>.
 
 Make me a game with Phaser 4.
 
@@ -22,13 +42,13 @@ Make me a game with Phaser 4.
 
 ## Factory flow
 
-1. Create `games/<slug>/source/` and start Pi in that folder, so the
-   project and the Pi session land in the right place.
-2. First line of the prompt is your own sentence — "Make a game about …" —
-   then paste the template above.
-3. Pi asks to trust the project on first run in a new folder — approve it;
-   project skills (including the Phaser ones) only load in trusted
-   projects.
+1. Start Pi in the repo root — always. Pi asks to trust the project on
+   first run — approve it; project skills only load in trusted projects.
+2. Paste: your "Make a game about …" line, the factory preamble, then the
+   official prompt (all above).
+3. The model builds in `games/<slug>/source/`; the Pi session itself stays
+   in the root bucket, and `scripts/extract-prompt.mjs` finds it from the
+   slug when publishing.
 4. When the game works, publish it from the same Pi session:
    `/skill:publish-game <slug>`.
 5. Publishing needs no model decisions — meta, prompt.md and the asset

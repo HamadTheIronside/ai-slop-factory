@@ -56,6 +56,60 @@ function sessionCwd(file) {
   return null;
 }
 
+function parseEntries(file) {
+  const entries = [];
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try { entries.push(JSON.parse(line)); } catch { /* skip malformed lines */ }
+  }
+  return entries;
+}
+
+function userTexts(entries) {
+  return entries
+    .filter((o) => o.type === 'message' && o.message?.role === 'user')
+    .map((o) => {
+      const c = o.message.content;
+      if (typeof c === 'string') return c;
+      if (Array.isArray(c)) return c.filter((p) => p?.type === 'text').map((p) => p.text ?? '').join('\n');
+      return '';
+    });
+}
+
+function sessionStartMs(file, entries) {
+  const head = entries.find((o) => o.type === 'session');
+  const t = head?.timestamp ? Date.parse(head.timestamp) : NaN;
+  return Number.isNaN(t) ? statSync(file).mtimeMs : t;
+}
+
+// Root-session lookup. Games are now built from Pi sessions started in the
+// repo root, so every game's session lands in the same root bucket and a
+// plain "most recent in bucket" pick would grab the wrong game. Heuristic:
+// a session belongs to a game if its content (user messages or tool calls)
+// references `games/<slug>/` — the model creates and edits the game's files
+// under that path. Among matches, prefer sessions whose first user message
+// opens a game build ("Make a game…" / "Make me a game…"); break remaining
+// ties by earliest session start. Deterministic: the same bucket always
+// yields the same pick.
+function findRootSession() {
+  const bucket = join(sessionsDir, encodeDir(resolve(root)));
+  if (!existsSync(bucket)) return null;
+  const needle = `games/${slug}/`;
+  const openers = [];
+  const others = [];
+  for (const f of readdirSync(bucket).filter((x) => x.endsWith('.jsonl'))) {
+    const file = join(bucket, f);
+    if (!readFileSync(file, 'utf8').includes(needle)) continue;
+    const entries = parseEntries(file);
+    const rec = { file, start: sessionStartMs(file, entries) };
+    if (/make (me )?a game/i.test(userTexts(entries)[0] ?? '')) openers.push(rec);
+    else others.push(rec);
+  }
+  const pool = openers.length > 0 ? openers : others;
+  pool.sort((a, b) => a.start - b.start);
+  return pool[0]?.file ?? null;
+}
+
 function findSession() {
   if (sessionArg) return { path: resolve(expandHome(sessionArg)), how: '--session flag' };
 
@@ -69,22 +123,27 @@ function findSession() {
     }
   }
 
-  const candidateDirs = [join(gameDir, 'source'), gameDir, resolve(root)];
+  const gameDirs = [join(gameDir, 'source'), gameDir];
 
-  // 2. The encoded session folder for the source dir, the game dir, or the repo root.
-  for (const dir of candidateDirs) {
+  // 2. The encoded session folder for the source dir or the game dir.
+  for (const dir of gameDirs) {
     const found = mostRecentJsonl(join(sessionsDir, encodeDir(dir)));
     if (found) return { path: found, how: `most recent session for ${dir}` };
   }
 
-  // 3. Scan every session's header for a cwd matching one of those dirs.
+  // 3. Root bucket: sessions started in the repo root, matched to this
+  //    game by content (see findRootSession above).
+  const rootHit = findRootSession();
+  if (rootHit) return { path: rootHit, how: `root session referencing games/${slug}/` };
+
+  // 4. Scan every session's header for a cwd matching the source/game dir.
   if (existsSync(sessionsDir)) {
     const matches = [];
     for (const folder of readdirSync(sessionsDir)) {
       const dir = join(sessionsDir, folder);
       for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsonl'))) {
         const file = join(dir, f);
-        if (candidateDirs.includes(sessionCwd(file))) matches.push(file);
+        if (gameDirs.includes(sessionCwd(file))) matches.push(file);
       }
     }
     matches.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
