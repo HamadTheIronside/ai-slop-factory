@@ -4,7 +4,7 @@
   "date": "2026-12-19",
   "genre": "Arena survivor (Brotato-like)",
   "engine": "Phaser 4.3 + Vite + TypeScript",
-  "model": "Qwen4-35B-A3B (Basalt-Ada, running locally on pc) via Pi",
+  "model": "A local model via Basalt-Ada, driven via Pi",
   "description": "A Brotato-like arena survivor. You move, your weapons fire on their own, and kills drop materials that are both XP and shop money. Between waves you draft upgrade cards and shop for weapons; a boss crashes every 5th wave and surviving all 20 waves wins the run. All art is baked procedurally at load time — zero external assets.",
   "controls": "WASD / arrow keys to move (weapons fire automatically at the nearest enemy). 1–4 pick a draft card / buy a shop item. Space / Enter: next wave. P / Esc: pause. R: restart after game over.",
   "knownBugs": [
