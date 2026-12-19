@@ -8,7 +8,7 @@
       "engine": "Phaser 4.3 + Vite + TypeScript",
       "model": "Qwen4-35B-A3B NVFP4 (Basalt, local pc)",
       "description": "A mean, trap-based platformer in the spirit of Level Devil. Every floor is lying to you: tiles crumble a heartbeat after you step on them, fake floors blink out of existence on contact, invisible bridges hold you up over spike pits, pop-up spikes erupt mid-stride, and decoy doors mock you at every turn. Ride moving platforms across lethal gaps and find the real exit before the floor gives way. Two hand-crafted levels, each meaner than the last — and every fall lands you on spikes, not a free pass. All art is baked procedurally at load time; zero external assets.",
-      "controls": "Arrow keys / WASD to move, Space to jump, R to restart the level. On touch devices: on-screen ◀ ▶ buttons to move and JUMP to hop. Esc or the MENU button returns to level select; clearing a level rolls into the next.",
+      "controls": "Arrow keys / WASD to move, Space to jump, R to restart the level. On touch devices: on-screen ◀ ▶ buttons to move and JUMP to hop. Esc or the MENU button returns to level select; clearing a level rolls into the next. Press F or double-click the game for fullscreen.",
       "rating": null,
       "slopScore": null,
       "play": "play/index.html",

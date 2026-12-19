@@ -9,6 +9,7 @@ const PLAYER_H = 32;
 const MOVE_SPEED = 280;
 const JUMP_VELOCITY = -580;
 const COYOTE_MS = 90;
+const JUMP_BUFFER_MS = 120;
 
 const TAUNTS = [
   'ouch.',
@@ -71,6 +72,19 @@ export class TrapScene extends Phaser.Scene {
   private touchRight = false;
   private touchJumpHeld = false;
   private touchJumpQueued = false;
+  private jumpQueuedAt = -9999;
+  // Native key handler (see setupInput): queues jumps straight from the
+  // DOM so a press can never be lost inside Phaser's keyboard plugin.
+  private onDomKeyDown = (e: KeyboardEvent): void => {
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      this.jumpQueuedAt = performance.now();
+    }
+    if (e.code === 'KeyF') this.scale.toggleFullscreen();
+  };
+  private onDomDblClick = (): void => {
+    this.scale.toggleFullscreen();
+  };
 
   private lastGrounded = -9999;
   private riding: MoverRecord | null = null;
@@ -92,6 +106,7 @@ export class TrapScene extends Phaser.Scene {
     this.touchRight = false;
     this.touchJumpHeld = false;
     this.touchJumpQueued = false;
+    this.jumpQueuedAt = -9999;
   }
 
   create(): void {
@@ -229,6 +244,17 @@ export class TrapScene extends Phaser.Scene {
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,R,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     this.escKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+
+    // Jump input also arrives via a native DOM listener. Phaser's
+    // KeyboardPlugin edge detection (JustDown) can drop a jump press when
+    // a held movement key is flooding it with auto-repeat events — the
+    // press is queued here at DOM level instead and consumed in update().
+    // removeEventListener first: create() re-runs on scene restart and
+    // must not stack duplicate listeners.
+    window.removeEventListener('keydown', this.onDomKeyDown);
+    window.addEventListener('keydown', this.onDomKeyDown);
+    window.removeEventListener('dblclick', this.onDomDblClick);
+    window.addEventListener('dblclick', this.onDomDblClick);
 
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     if (isTouch) this.setupTouchControls();
@@ -606,11 +632,13 @@ export class TrapScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
       Phaser.Input.Keyboard.JustDown(this.keys.W) ||
       Phaser.Input.Keyboard.JustDown(this.keys.SPACE) ||
-      this.touchJumpQueued;
+      this.touchJumpQueued ||
+      performance.now() - this.jumpQueuedAt < JUMP_BUFFER_MS;
     this.touchJumpQueued = false;
     if (jumpPressed && (b.blocked.down || time - this.lastGrounded < COYOTE_MS)) {
       b.setVelocityY(JUMP_VELOCITY);
       this.lastGrounded = -9999;
+      this.jumpQueuedAt = -9999; // consumed
       this.riding = null; // jumped off a platform: regain air control
     }
     // variable jump height: release early for a shorter hop
