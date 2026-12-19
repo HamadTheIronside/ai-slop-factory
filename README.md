@@ -1,8 +1,8 @@
 # AI Slop Factory
 
-Browser games made **only** by a local Qwen model (Qwen4-35B-A3B via
-Basalt-Ada on Abdolah's pc, driven through Pi). Abdolah writes the prompts.
-No human and no cloud model edits the game code. That's the whole point.
+Browser games made **only** by a local model via Basalt-Ada on Abdolah's pc,
+driven through Pi. Abdolah writes the prompts. No human and no cloud model
+edits the game code. That's the whole point.
 
 Play them at **https://theironside.org/slop-factory**
 
@@ -10,7 +10,7 @@ Play them at **https://theironside.org/slop-factory**
 
 There is deliberately **no site code here** — no Astro project, no header,
 no footer, no theme. The pages that present these games live in exactly one
-place: the `theironside-website` repo (`src/pages/slop-factory/`), which
+place: the `theironside-website  repo (`src/pages/slop-factory/`), which
 syncs this repo's games and manifest at build time and serves them under
 `/slop-factory/`.
 
@@ -18,7 +18,7 @@ syncs this repo's games and manifest at build time and serves them under
 
 ```
 games/<slug>/
-  meta.json     title, date, genre, engine, model, controls,
+  meta.json     title, date, genre, engine, controls,
                 knownBugs, rating, slopScore, play + thumbnail paths
   prompt.md     the verbatim prompt(s) that produced the game
   thumbnail.png a real screenshot of the game running
