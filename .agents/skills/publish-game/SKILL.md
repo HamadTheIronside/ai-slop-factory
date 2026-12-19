@@ -22,9 +22,9 @@ specific model name in anything you write; say "a local model" or
    or invent prompts. If the script cannot find the Pi session, stop and
    report that — do not create prompt.md yourself.
 3. **meta.json.** Write `games/<slug>/meta.json` with: title, slug, date
-   (today), genre, engine, model (exactly: "A local model via Basalt-Ada,
-   driven via Pi"), description, controls, knownBugs (state honestly what
-   came up in the build session and what is unverified), rating and
+   (today), genre, engine, model (copy the exact `name` from Pi's
+   ~/.pi/agent/models.json for the session's provider/modelId, verbatim
+   — no paraphrase), description, controls, rating and
    slopScore (null unless Abdolah gave them), play: "play/index.html",
    thumbnail: "thumbnail.png".
 4. **Thumbnail — real or missing.** Serve `games/<slug>/play/` locally and
@@ -37,4 +37,4 @@ specific model name in anything you write; say "a local model" or
    the slug.
 6. **Commit + push.** Commit everything for this game with the repo's
    configured identity and push. Report what you did, the commit hash,
-   and anything unverified (e.g. known bugs you did not re-test).
+   and anything unverified.
