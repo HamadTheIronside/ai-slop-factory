@@ -9,6 +9,12 @@ const config: Phaser.Types.Core.GameConfig = {
   backgroundColor: '#12141c',
   pixelArt: true,
   roundPixels: true,
+  // Multi-touch: Phaser tracks only ONE touch pointer by default, so a
+  // second simultaneous finger (e.g. JUMP while holding a direction)
+  // would never register. Track three so move + jump + a spare all work.
+  input: {
+    activePointers: 3
+  },
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
