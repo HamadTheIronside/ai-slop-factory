@@ -10,6 +10,9 @@ for (const name of readdirSync(gamesDir).sort()) {
   const metaPath = join(gamesDir, name, 'meta.json');
   if (!existsSync(metaPath)) continue;
   const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+  if (!existsSync(join(gamesDir, name, 'prompt.md'))) {
+    console.warn(`warning: games/${name}/prompt.md is missing — generate it with: node scripts/extract-prompt.mjs ${name}`);
+  }
   games.push(meta);
 }
 games.sort((a, b) => (a.date < b.date ? 1 : -1));

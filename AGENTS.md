@@ -18,11 +18,18 @@ How this repo works, and how to add a game.
    `~/.pi/agent/models.json`). Just run `pi`.
 3. Keep every Pi session — its prompts are archived verbatim.
 
+## Publishing with Pi
+
+To publish a finished game, run Pi in this repo and use
+`/skill:publish-game <slug>` (or ask the model to use the publish-game
+skill). It runs the whole pipeline below.
+
 ## Adding a game
 
 1. `games/<slug>/source/` — the model builds the game here, in Pi.
 2. Build the static output into `games/<slug>/play/`.
-3. Add `meta.json`, `prompt.md` (verbatim prompts), `thumbnail.png`
-   (a real screenshot of the game running).
+3. Add `meta.json`, generate `prompt.md` with
+   `node scripts/extract-prompt.mjs <slug>` (never hand-write it), and
+   `thumbnail.png` (a real screenshot of the game running).
 4. Run `node scripts/build-manifest.mjs`.
 5. Commit and push. The website picks the game up at its next build.
