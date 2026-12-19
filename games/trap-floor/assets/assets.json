@@ -1,0 +1,16 @@
+[
+  {
+    "key": "player",
+    "label": "Player",
+    "file": "player.png",
+    "width": 24,
+    "height": 32
+  },
+  {
+    "key": "spike",
+    "label": "Spike",
+    "file": "spike.png",
+    "width": 16,
+    "height": 24
+  }
+]
