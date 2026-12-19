@@ -12,7 +12,100 @@
       "rating": null,
       "slopScore": null,
       "play": "play/index.html",
-      "thumbnail": "thumbnail.png"
+      "thumbnail": "thumbnail.png",
+      "assets": [
+        {
+          "key": "tile",
+          "label": "Arena tile",
+          "file": "assets/tile.png",
+          "width": 64,
+          "height": 64
+        },
+        {
+          "key": "player",
+          "label": "Player",
+          "file": "assets/player.png",
+          "width": 36,
+          "height": 40
+        },
+        {
+          "key": "e_swarmer",
+          "label": "Swarmer",
+          "file": "assets/e_swarmer.png",
+          "width": 26,
+          "height": 26
+        },
+        {
+          "key": "e_runner",
+          "label": "Runner",
+          "file": "assets/e_runner.png",
+          "width": 22,
+          "height": 22
+        },
+        {
+          "key": "e_brute",
+          "label": "Brute",
+          "file": "assets/e_brute.png",
+          "width": 40,
+          "height": 40
+        },
+        {
+          "key": "e_spitter",
+          "label": "Spitter",
+          "file": "assets/e_spitter.png",
+          "width": 28,
+          "height": 28
+        },
+        {
+          "key": "e_boss",
+          "label": "Boss",
+          "file": "assets/e_boss.png",
+          "width": 84,
+          "height": 84
+        },
+        {
+          "key": "bullet",
+          "label": "Bullet",
+          "file": "assets/bullet.png",
+          "width": 8,
+          "height": 8
+        },
+        {
+          "key": "ebullet",
+          "label": "Enemy bullet",
+          "file": "assets/ebullet.png",
+          "width": 10,
+          "height": 10
+        },
+        {
+          "key": "material",
+          "label": "Material",
+          "file": "assets/material.png",
+          "width": 14,
+          "height": 14
+        },
+        {
+          "key": "heart",
+          "label": "Heart",
+          "file": "assets/heart.png",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "key": "px",
+          "label": "Particle",
+          "file": "assets/px.png",
+          "width": 4,
+          "height": 4
+        },
+        {
+          "key": "shadow",
+          "label": "Shadow",
+          "file": "assets/shadow.png",
+          "width": 32,
+          "height": 12
+        }
+      ]
     }
   ]
 }

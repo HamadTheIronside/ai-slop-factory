@@ -13,6 +13,18 @@ for (const name of readdirSync(gamesDir).sort()) {
   if (!existsSync(join(gamesDir, name, 'prompt.md'))) {
     console.warn(`warning: games/${name}/prompt.md is missing — generate it with: node scripts/extract-prompt.mjs ${name}`);
   }
+  // Visual assets extracted by scripts/extract-assets.mjs, if present.
+  const assetsPath = join(gamesDir, name, 'assets', 'assets.json');
+  if (existsSync(assetsPath)) {
+    const assets = JSON.parse(readFileSync(assetsPath, 'utf8'));
+    meta.assets = assets.map((a) => ({
+      key: a.key,
+      label: a.label,
+      file: `assets/${a.file}`,
+      width: a.width,
+      height: a.height,
+    }));
+  }
   games.push(meta);
 }
 games.sort((a, b) => (a.date < b.date ? 1 : -1));

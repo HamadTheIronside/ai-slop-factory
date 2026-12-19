@@ -32,9 +32,13 @@ specific model name in anything you write; say "a local model" or
    available; save it as `games/<slug>/thumbnail.png`. Never generate or
    fake an image. If no screenshot tool is available, say so in your
    report and leave the thumbnail missing.
-5. **Manifest + verify.** Run `node scripts/build-manifest.mjs`. Check
+5. **Assets — extract, never draw.** Run
+   `node scripts/extract-assets.mjs <slug>`. It boots the built game and
+   exports its real runtime textures to `games/<slug>/assets/`. Never
+   create asset images yourself.
+6. **Manifest + verify.** Run `node scripts/build-manifest.mjs`. Check
    `games/<slug>/play/index.html` exists and `manifest.json` now lists
    the slug.
-6. **Commit + push.** Commit everything for this game with the repo's
+7. **Commit + push.** Commit everything for this game with the repo's
    configured identity and push. Report what you did, the commit hash,
    and anything unverified.

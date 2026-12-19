@@ -1,0 +1,93 @@
+[
+  {
+    "key": "tile",
+    "label": "Arena tile",
+    "file": "tile.png",
+    "width": 64,
+    "height": 64
+  },
+  {
+    "key": "player",
+    "label": "Player",
+    "file": "player.png",
+    "width": 36,
+    "height": 40
+  },
+  {
+    "key": "e_swarmer",
+    "label": "Swarmer",
+    "file": "e_swarmer.png",
+    "width": 26,
+    "height": 26
+  },
+  {
+    "key": "e_runner",
+    "label": "Runner",
+    "file": "e_runner.png",
+    "width": 22,
+    "height": 22
+  },
+  {
+    "key": "e_brute",
+    "label": "Brute",
+    "file": "e_brute.png",
+    "width": 40,
+    "height": 40
+  },
+  {
+    "key": "e_spitter",
+    "label": "Spitter",
+    "file": "e_spitter.png",
+    "width": 28,
+    "height": 28
+  },
+  {
+    "key": "e_boss",
+    "label": "Boss",
+    "file": "e_boss.png",
+    "width": 84,
+    "height": 84
+  },
+  {
+    "key": "bullet",
+    "label": "Bullet",
+    "file": "bullet.png",
+    "width": 8,
+    "height": 8
+  },
+  {
+    "key": "ebullet",
+    "label": "Enemy bullet",
+    "file": "ebullet.png",
+    "width": 10,
+    "height": 10
+  },
+  {
+    "key": "material",
+    "label": "Material",
+    "file": "material.png",
+    "width": 14,
+    "height": 14
+  },
+  {
+    "key": "heart",
+    "label": "Heart",
+    "file": "heart.png",
+    "width": 16,
+    "height": 16
+  },
+  {
+    "key": "px",
+    "label": "Particle",
+    "file": "px.png",
+    "width": 4,
+    "height": 4
+  },
+  {
+    "key": "shadow",
+    "label": "Shadow",
+    "file": "shadow.png",
+    "width": 32,
+    "height": 12
+  }
+]
