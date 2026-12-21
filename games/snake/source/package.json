@@ -1,0 +1,20 @@
+{
+  "name": "nokia-snake",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A complete Nokia 3310-style monochrome Snake, built with Phaser 4",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

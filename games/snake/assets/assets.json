@@ -1,0 +1,44 @@
+[
+  {
+    "key": "food",
+    "label": "Food",
+    "file": "food.png",
+    "width": 16,
+    "height": 16
+  },
+  {
+    "key": "px",
+    "label": "Particle",
+    "file": "px.png",
+    "width": 3,
+    "height": 3
+  },
+  {
+    "key": "arrow_up",
+    "label": "Arrow up",
+    "file": "arrow_up.png",
+    "width": 24,
+    "height": 24
+  },
+  {
+    "key": "arrow_down",
+    "label": "Arrow down",
+    "file": "arrow_down.png",
+    "width": 24,
+    "height": 24
+  },
+  {
+    "key": "arrow_left",
+    "label": "Arrow left",
+    "file": "arrow_left.png",
+    "width": 24,
+    "height": 24
+  },
+  {
+    "key": "arrow_right",
+    "label": "Arrow right",
+    "file": "arrow_right.png",
+    "width": 24,
+    "height": 24
+  }
+]
