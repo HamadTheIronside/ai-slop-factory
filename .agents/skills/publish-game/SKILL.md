@@ -10,8 +10,10 @@ Pi sessions in this repo always run from the root, so the session that
 built the game is a root session and the game's source already sits in
 `games/<slug>/source/`.
 
-Rules: game code is written only by the local model (you) — no human or
-cloud-model code, ever. No site code lives in this repo. Never use a
+Rules: this skill packages a game that already exists. It never writes
+game code and never starts Pi, Basalt-Ada or any other model. Factory
+games are written by the local model in Abdolah's own Pi sessions. No
+site code lives in this repo. Never use a
 specific model name in anything you write; say "a local model" or
 "Basalt-Ada" (the engine that serves it).
 

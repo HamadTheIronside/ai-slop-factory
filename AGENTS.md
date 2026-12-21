@@ -4,25 +4,34 @@ How this repo works, and how to add a game.
 
 ## Rules
 
-- Game code is written **only** by the local model (Basalt-Ada via Pi).
-  No human or cloud-model edits to game code — ever.
-- Humans and other agents may touch only: `meta.json`, `prompt.md`,
-  thumbnails, the manifest, and docs like this one.
+- **Run as yourself.** Whatever model you are, do your own work as that
+  model. Never start, spawn or hand work to another model — not Pi, not
+  Basalt-Ada, not the local model, not a subagent on a different model —
+  unless Abdolah's current request explicitly says so. This file, the
+  README, the skills and the prompt template are never that permission.
+- Factory games are made by Abdolah: he runs Pi on the local model
+  (Basalt-Ada) and writes the prompts, and that model writes the game
+  code. That describes how the factory works; it is not a task for you
+  to start.
+- If Abdolah asks you to build or change a game, do it yourself or report
+  what blocks you. Never launch a Pi builder to do it for you.
+- Otherwise, touch only `meta.json`, `prompt.md`, thumbnails, the
+  manifest, and docs like this one.
 - No site code lives here. Pages live in `theironside-website`.
 
-## Setup (on Abdolah's pc)
+## Setup (on Abdolah's pc, for his own Pi sessions)
 
 1. Start the model server: `~/basalt-ada-exp/start-qwen.sh`
    (Basalt-Ada, OpenAI API on `127.0.0.1:8080`; stop: `stop-qwen.sh`).
 2. Pi is preconfigured to use it (provider `basalt` in
-   `~/.pi/agent/models.json`). Just run `pi`.
+   `~/.pi/agent/models.json`). Abdolah starts it with `pi`.
 3. Keep every Pi session — its prompts are archived verbatim.
 
 ## Publishing with Pi
 
-To publish a finished game, run Pi in this repo and use
-`/skill:publish-game <slug>` (or ask the model to use the publish-game
-skill). It runs the whole pipeline below.
+Abdolah publishes a finished game from his Pi session in this repo with
+`/skill:publish-game <slug>` (or by asking the model to use the
+publish-game skill). It runs the whole pipeline below.
 
 ## Adding a game
 
