@@ -1,6 +1,6 @@
 // Shared dimensions, palette and speed tuning for the game.
-// Everything is laid out in a fixed 480 x 840 "stage" that is scaled to fit
-// the real viewport, so the Nokia shell stays crisp on any screen.
+// The playfield uses a 20 x 14 grid; overlays are designed in a 320 x 224
+// space and scaled to match the responsive board.
 
 export const VIEW_W = 480;
 export const VIEW_H = 840;
@@ -45,7 +45,7 @@ export const SPEEDS: Record<SpeedId, SpeedConfig> = {
   classic: {
     id: 'classic',
     label: 'CLASSIC',
-    blurb: 'NOKIA 3310 PACE',
+    blurb: 'ORIGINAL PACE',
     startMs: 180,
     minMs: 75,
     stepMs: 5

@@ -2,8 +2,6 @@ import Phaser from 'phaser';
 import {
   BOARD_H,
   BOARD_W,
-  BOARD_X,
-  BOARD_Y,
   CELL,
   COLS,
   FONT,
@@ -17,8 +15,6 @@ import {
   ROWS,
   SPEEDS,
   SPEED_ORDER,
-  VIEW_H,
-  VIEW_W,
   cycleSpeed,
   type SpeedId
 } from './constants';
@@ -55,11 +51,14 @@ interface PadButtonConfig {
   label?: string;
   labelSize?: number;
   labelColor?: string;
+  parent: Phaser.GameObjects.Container;
   onPress: () => void;
 }
 
 const INK_STR = INK;
 const LCD_STR = LCD;
+const CONTROL_W = 320;
+const CONTROL_H = 196;
 
 function formatScore(score: number, digits = 4): string {
   const n = Math.max(0, Math.floor(score));
@@ -70,9 +69,7 @@ export class SnakeScene extends Phaser.Scene {
   private readonly logic = new SnakeGame();
 
   private bgG!: Phaser.GameObjects.Graphics;
-  private stage!: Phaser.GameObjects.Container;
-  private stageScale = 1;
-
+  private boardG!: Phaser.GameObjects.Graphics;
   private snakeG!: Phaser.GameObjects.Graphics;
   private foodImage!: Phaser.GameObjects.Image;
   private fxLayer!: Phaser.GameObjects.Container;
@@ -81,10 +78,12 @@ export class SnakeScene extends Phaser.Scene {
   private titleLayer!: Phaser.GameObjects.Container;
   private pauseLayer!: Phaser.GameObjects.Container;
   private overLayer!: Phaser.GameObjects.Container;
+  private controlsRoot!: Phaser.GameObjects.Container;
 
   private scoreText!: Phaser.GameObjects.Text;
   private highText!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
+  private speedText!: Phaser.GameObjects.Text;
   private footerText!: Phaser.GameObjects.Text;
 
   private titleHighText!: Phaser.GameObjects.Text;
@@ -98,9 +97,19 @@ export class SnakeScene extends Phaser.Scene {
   private overHighText!: Phaser.GameObjects.Text;
   private overNewText!: Phaser.GameObjects.Text;
 
-  private softLeftBtn!: Phaser.GameObjects.Container;
-  private softRightBtn!: Phaser.GameObjects.Container;
   private soundBtn!: Phaser.GameObjects.Container;
+
+  // Dynamic full-page layout, recomputed on every resize.
+  private boardX = 0;
+  private boardY = 0;
+  private boardPxW = BOARD_W;
+  private boardPxH = BOARD_H;
+  private cellSize = CELL;
+  private uiScale = 1;
+
+  private foodBaseScale = 1;
+  private foodTween?: Phaser.Tweens.Tween;
+  private overlayTextResolution = 0;
 
   private status: GameStatus = 'title';
   private speed: SpeedId = 'classic';
@@ -129,42 +138,28 @@ export class SnakeScene extends Phaser.Scene {
     this.tickAccumulator = 0;
 
     this.bgG = this.add.graphics().setDepth(0);
-    this.stage = this.add.container(0, 0).setDepth(1);
+    this.boardG = this.add.graphics().setDepth(1);
 
-    this.createPhone();
-    this.createLcdStatic();
-
-    // Invisible board hit area: handles swipes and taps inside the LCD board.
+    // Invisible board hit area: handles swipes and taps inside the playfield.
+    // It keeps the base 320 x 224 size and is scaled along with the board.
     this.boardZone = this.add
-      .zone(BOARD_X + BOARD_W / 2, BOARD_Y + BOARD_H / 2, BOARD_W, BOARD_H)
-      .setInteractive({ useHandCursor: true });
-    this.stage.add(this.boardZone);
+      .zone(0, 0, BOARD_W, BOARD_H)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(2);
     this.boardZone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, this.onBoardPointerDown, this);
 
-    this.snakeG = this.add.graphics();
-    this.stage.add(this.snakeG);
+    this.snakeG = this.add.graphics().setDepth(3);
 
-    this.foodImage = this.add.image(0, 0, 'food').setVisible(false);
-    this.stage.add(this.foodImage);
-    this.tweens.add({
-      targets: this.foodImage,
-      scaleX: 1.08,
-      scaleY: 1.08,
-      duration: 480,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut'
-    });
+    this.foodImage = this.add.image(0, 0, 'food').setVisible(false).setDepth(4);
 
-    this.fxLayer = this.add.container(0, 0);
-    this.stage.add(this.fxLayer);
+    this.fxLayer = this.add.container(0, 0).setDepth(5);
 
+    this.createHeader();
     this.createTitleLayer();
     this.createPauseLayer();
     this.createOverLayer();
+    this.createFooter();
     this.createControls();
-
-    this.layout();
 
     // Input wiring
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onAnyPointerDown, this);
@@ -178,244 +173,263 @@ export class SnakeScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
 
+    this.layout();
     this.goToTitle(true);
   }
 
   // ---------------------------------------------------------------------------
-  // Layout / background
+  // Full-page responsive layout
   // ---------------------------------------------------------------------------
 
   private layout(): void {
     const w = Math.max(240, this.scale.width);
     const h = Math.max(320, this.scale.height);
-    if (
-      this.status === 'playing' &&
-      window.matchMedia?.('(orientation: landscape) and (max-height: 480px) and (pointer: coarse)').matches
-    ) {
-      this.pauseGame();
-    }
-    const s = Math.min(w / VIEW_W, h / VIEW_H);
-    this.stageScale = s;
-    this.stage.setScale(s);
-    this.stage.setPosition(Math.round((w - VIEW_W * s) / 2), Math.round((h - VIEW_H * s) / 2));
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const touch = coarse || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+    const showControls = touch || w < 720;
+    const landscape = w > h * 1.15;
 
+    let headerH = 44;
+    let footerH = 0;
+    let topPad = 10;
+    let bottomPad = 8;
+    let areaX = 0;
+    let areaY = 0;
+    let areaW = 0;
+    let areaH = 0;
+    let controlsRect: { x: number; y: number; w: number; h: number } | null = null;
+
+    if (showControls && landscape) {
+      // Phone/tablet in landscape: board on the left, controller pad on the right.
+      headerH = Math.max(36, Math.min(56, Math.round(h * 0.11)));
+      topPad = Math.max(6, Math.round(h * 0.025));
+      bottomPad = Math.max(6, Math.round(h * 0.025));
+      const rightW = Math.max(210, Math.min(330, Math.round(w * 0.36)));
+      areaX = Math.max(8, Math.round(w * 0.018));
+      areaY = topPad + headerH;
+      areaW = w - rightW - areaX - 8;
+      areaH = h - areaY - bottomPad;
+      controlsRect = { x: w - rightW, y: areaY, w: rightW, h: areaH };
+    } else if (showControls) {
+      // Phone/tablet in portrait: HUD on top, board centered, controllers at the bottom.
+      headerH = Math.max(36, Math.min(52, Math.round(h * 0.06)));
+      topPad = Math.max(6, Math.round(h * 0.015));
+      bottomPad = Math.max(6, Math.round(h * 0.015));
+      const controlsH = Math.max(190, Math.min(260, Math.round(h * 0.26)));
+      areaX = Math.max(8, Math.round(w * 0.025));
+      areaY = topPad + headerH;
+      areaW = w - areaX * 2;
+      areaH = h - areaY - controlsH - bottomPad;
+      controlsRect = { x: 0, y: areaY + areaH, w, h: controlsH + bottomPad };
+    } else {
+      // Desktop: big board, keyboard hints in the footer, no touch chrome.
+      headerH = Math.max(44, Math.min(64, Math.round(h * 0.07)));
+      footerH = Math.max(24, Math.min(38, Math.round(h * 0.045)));
+      const padX = Math.max(16, Math.min(56, Math.round(w * 0.04)));
+      topPad = Math.max(8, Math.min(24, Math.round(h * 0.02)));
+      bottomPad = 8;
+      areaX = padX;
+      areaY = topPad + headerH;
+      areaW = w - padX * 2;
+      areaH = h - areaY - footerH - bottomPad;
+    }
+
+    // Pick an even, integer cell size so the grid and snake stay pixel-crisp.
+    const rawCell = Math.min(areaW / COLS, areaH / ROWS);
+    const cell = Math.max(12, Math.min(72, Math.floor(rawCell / 2) * 2));
+    this.cellSize = cell;
+    this.boardPxW = cell * COLS;
+    this.boardPxH = cell * ROWS;
+    this.boardX = Math.round(areaX + (areaW - this.boardPxW) / 2);
+    this.boardY = Math.round(areaY + (areaH - this.boardPxH) / 2);
+    this.uiScale = cell / CELL;
+
+    const boardCx = this.boardX + this.boardPxW / 2;
+    const boardCy = this.boardY + this.boardPxH / 2;
+
+    this.drawBackground(w, h, boardCx, boardCy);
+    this.drawBoardFrame();
+
+    this.boardZone.setPosition(boardCx, boardCy);
+    this.boardZone.setScale(this.uiScale);
+
+    // HUD, centered over the board width (or over the whole top area on mobile).
+    const hudSize = Math.max(12, Math.min(26, Math.round(cell * 0.45)));
+    this.scoreText.setFontSize(hudSize);
+    this.highText.setFontSize(hudSize);
+    this.levelText.setFontSize(hudSize);
+    this.speedText.setFontSize(hudSize);
+
+    let headerCenterY: number;
+    if (showControls) {
+      headerCenterY = topPad + headerH / 2;
+    } else {
+      headerCenterY = Math.max(hudSize, this.boardY - Math.max(22, headerH * 0.62));
+    }
+    const headerLeft = showControls ? areaX : this.boardX;
+    const headerW = showControls ? areaW : this.boardPxW;
+    const columns = [0.125, 0.375, 0.625, 0.875];
+    this.scoreText.setPosition(headerLeft + headerW * columns[0], headerCenterY);
+    this.highText.setPosition(headerLeft + headerW * columns[1], headerCenterY);
+    this.levelText.setPosition(headerLeft + headerW * columns[2], headerCenterY);
+    this.speedText.setPosition(headerLeft + headerW * columns[3], headerCenterY);
+
+    // A thin rule under the HUD.
+    this.bgG.lineStyle(1, 0x2f6044, 0.55);
+    this.bgG.lineBetween(headerLeft, headerCenterY + hudSize * 1.05, headerLeft + headerW, headerCenterY + hudSize * 1.05);
+
+    // Overlays keep their 320 x 224 design space and scale with the board.
+    for (const layer of [this.titleLayer, this.pauseLayer, this.overLayer]) {
+      layer.setPosition(this.boardX, this.boardY);
+      layer.setScale(this.uiScale);
+    }
+    const textRes = Math.max(1, Math.min(4, Math.round(this.uiScale)));
+    if (textRes !== this.overlayTextResolution) {
+      this.overlayTextResolution = textRes;
+      for (const layer of [this.titleLayer, this.pauseLayer, this.overLayer]) {
+        this.applyTextResolution(layer, textRes);
+      }
+    }
+
+    // Footer (desktop only)
+    if (!showControls) {
+      const footerSize = Math.max(11, Math.min(15, Math.round(h * 0.018)));
+      this.footerText.setFontSize(footerSize);
+      const footerY = Math.min(
+        h - bottomPad - footerSize * 0.7,
+        this.boardY + this.boardPxH + Math.max(18, footerH * 0.62)
+      );
+      this.footerText.setPosition(boardCx, footerY);
+      this.footerText.setVisible(true);
+    } else {
+      this.footerText.setVisible(false);
+    }
+
+    // Touch controller panel
+    if (controlsRect) {
+      const pad = landscape ? 8 : 10;
+      const availW = controlsRect.w - pad * 2;
+      const availH = controlsRect.h - pad * 2;
+      const scale = Math.max(0.55, Math.min(1.6, Math.min(availW / CONTROL_W, availH / CONTROL_H)));
+      const px = controlsRect.x + (controlsRect.w - CONTROL_W * scale) / 2;
+      const py = controlsRect.y + (controlsRect.h - CONTROL_H * scale) / 2;
+      this.controlsRoot.setPosition(Math.round(px), Math.round(py));
+      this.controlsRoot.setScale(scale);
+      this.controlsRoot.setVisible(true);
+    } else {
+      this.controlsRoot.setVisible(false);
+    }
+
+    // Re-render dynamic elements at their new size/position.
+    this.fxLayer.removeAll(true);
+    this.renderSnake();
+    this.positionFood();
+    this.foodBaseScale = (this.cellSize * 0.9) / 16;
+    this.setupFoodTween();
+  }
+
+  private drawBackground(w: number, h: number, cx: number, cy: number): void {
     const g = this.bgG;
     g.clear();
     g.fillStyle(0x06100b, 1);
     g.fillRect(0, 0, w, h);
 
-    const cx = w / 2;
-    const cy = h / 2;
     const maxDim = Math.max(w, h);
     g.fillStyle(0x0a1a11, 1);
-    g.fillCircle(cx, cy, maxDim * 0.62);
+    g.fillCircle(cx, cy, maxDim * 0.7);
     g.fillStyle(0x0d2417, 0.9);
-    g.fillCircle(cx, cy, maxDim * 0.46);
+    g.fillCircle(cx, cy, maxDim * 0.52);
     g.fillStyle(0x10301e, 0.72);
-    g.fillCircle(cx, cy, maxDim * 0.32);
+    g.fillCircle(cx, cy, maxDim * 0.36);
 
-    g.fillStyle(0x2f6044, 0.22);
+    g.fillStyle(0x2f6044, 0.2);
     let row = 0;
-    for (let y = 12; y < h; y += 28, row++) {
-      for (let x = row % 2 === 0 ? 12 : 26; x < w; x += 28) {
+    for (let y = 12; y < h; y += 30, row++) {
+      for (let x = row % 2 === 0 ? 12 : 27; x < w; x += 30) {
         g.fillRect(x, y, 2, 2);
       }
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Procedural Nokia shell + keypad
-  // ---------------------------------------------------------------------------
+  private drawBoardFrame(): void {
+    const g = this.boardG;
+    const { boardX, boardY, boardPxW, boardPxH, cellSize } = this;
+    g.clear();
 
-  private createPhone(): void {
-    const g = this.add.graphics();
-    this.stage.add(g);
-
-    // Drop shadow, rim, body
-    g.fillStyle(0x000000, 0.45);
-    g.fillRoundedRect(48, 24, 400, 578, 46);
-    g.fillStyle(0x090f15, 1);
-    g.fillRoundedRect(40, 14, 400, 578, 46);
-    g.fillStyle(0x263542, 1);
-    g.fillRoundedRect(45, 19, 390, 568, 42);
-    g.lineStyle(2, 0x44586b, 0.65);
-    g.strokeRoundedRect(47, 21, 386, 564, 40);
-
-    // Subtle side shine and lower shading
-    g.fillStyle(0x3a4f62, 0.32);
-    g.fillRoundedRect(53, 40, 6, 380, 3);
-    g.fillStyle(0x0b1218, 0.35);
-    g.fillRoundedRect(52, 480, 376, 98, 34);
-
-    // Earpiece
-    g.fillStyle(0x080d12, 1);
-    g.fillRoundedRect(207, 31, 66, 8, 4);
-    g.fillStyle(0x44586b, 0.6);
-    g.fillRect(214, 34, 52, 1);
-
-    // Screen housing and recessed LCD
-    g.fillStyle(0x060b0f, 1);
-    g.fillRoundedRect(58, 78, 364, 342, 24);
-    g.fillStyle(0x18232e, 1);
-    g.fillRoundedRect(61, 81, 358, 336, 21);
-    g.lineStyle(2, 0x3b4f61, 0.85);
-    g.strokeRoundedRect(61, 81, 358, 336, 21);
-    g.fillStyle(0x050907, 1);
-    g.fillRoundedRect(69, 89, 342, 320, 10);
+    // Drop shadow, frame, LCD screen
+    g.fillStyle(0x020604, 0.55);
+    g.fillRoundedRect(boardX - 2, boardY + 6, boardPxW + 4, boardPxH, 12);
+    g.fillStyle(0x0a1a11, 1);
+    g.fillRoundedRect(boardX - 5, boardY - 5, boardPxW + 10, boardPxH + 10, 12);
+    g.lineStyle(2, 0x35684a, 0.95);
+    g.strokeRoundedRect(boardX - 5, boardY - 5, boardPxW + 10, boardPxH + 10, 12);
     g.fillStyle(LCD_HEX, 1);
-    g.fillRoundedRect(72, 92, 336, 314, 7);
+    g.fillRoundedRect(boardX, boardY, boardPxW, boardPxH, 6);
 
-    // Navigation rocker between the soft keys
-    g.fillStyle(0x080d12, 1);
-    g.fillRoundedRect(178, 428, 124, 36, 16);
-    g.fillStyle(0x22303d, 1);
-    g.fillRoundedRect(181, 430, 118, 28, 13);
-    g.lineStyle(1, 0x44586b, 0.7);
-    g.strokeRoundedRect(181, 430, 118, 28, 13);
-    g.fillStyle(0x8ba0b4, 0.9);
-    g.fillTriangle(240, 434, 235, 440, 245, 440);
-    g.fillTriangle(240, 450, 235, 444, 245, 444);
-
-    // Brand
-    const brand = this.makeText('NOKIA', 15, '#a8b8c7', {
-      originX: 0.5,
-      originY: 0.5,
-      letterSpacing: 5
-    });
-    brand.setPosition(240, 60);
-    this.stage.add(brand);
-
-    // Number keypad (decorative, like the real candybar phone)
-    const keypad: { main: string; sub: string }[] = [
-      { main: '1', sub: '' },
-      { main: '2', sub: 'ABC' },
-      { main: '3', sub: 'DEF' },
-      { main: '4', sub: 'GHI' },
-      { main: '5', sub: 'JKL' },
-      { main: '6', sub: 'MNO' },
-      { main: '7', sub: 'PQRS' },
-      { main: '8', sub: 'TUV' },
-      { main: '9', sub: 'WXYZ' },
-      { main: '*', sub: '+' },
-      { main: '0', sub: '_' },
-      { main: '#', sub: '' }
-    ];
-    const colsX = [128, 240, 352];
-    const rowsY = [494, 519, 544, 569];
-    for (let i = 0; i < keypad.length; i++) {
-      const col = i % 3;
-      const row = Math.floor(i / 3);
-      const x = colsX[col];
-      const y = rowsY[row];
-      g.fillStyle(0x080d12, 0.9);
-      g.fillRoundedRect(x - 42, y - 10 + 2, 84, 19, 9);
-      g.fillStyle(0x1b2530, 1);
-      g.fillRoundedRect(x - 42, y - 10, 84, 19, 9);
-      g.lineStyle(1, 0x3a4a5a, 0.8);
-      g.strokeRoundedRect(x - 42, y - 10, 84, 19, 9);
-      const text = keypad[i].sub ? `${keypad[i].main} ${keypad[i].sub}` : keypad[i].main;
-      const label = this.makeText(text, 10, '#91a2b1', { originX: 0.5, originY: 0.5, bold: true });
-      label.setPosition(x, y - 1);
-      this.stage.add(label);
-    }
-
-    const model = this.makeText('3310', 8, '#65788a', {
-      originX: 0.5,
-      originY: 0.5,
-      letterSpacing: 2,
-      alpha: 0.9
-    });
-    model.setPosition(240, 585);
-    this.stage.add(model);
-
-    // Context-sensitive soft keys
-    this.softLeftBtn = this.makePadButton({
-      x: 112,
-      y: 445,
-      w: 92,
-      h: 28,
-      radius: 10,
-      label: 'SPEED',
-      labelSize: 11,
-      labelColor: '#d4dfe9',
-      onPress: () => this.handleMenu()
-    });
-    this.softRightBtn = this.makePadButton({
-      x: 368,
-      y: 445,
-      w: 92,
-      h: 28,
-      radius: 10,
-      label: 'START',
-      labelSize: 11,
-      labelColor: '#d4dfe9',
-      onPress: () => this.handlePrimary()
-    });
-  }
-
-  private createLcdStatic(): void {
-    const g = this.add.graphics();
-    this.stage.add(g);
-
-    // Faint grid on the playfield
-    g.lineStyle(1, MID_HEX, 0.16);
+    // Cell grid
+    g.lineStyle(1, MID_HEX, 0.2);
     for (let x = 0; x <= COLS; x++) {
-      g.lineBetween(BOARD_X + x * CELL, BOARD_Y, BOARD_X + x * CELL, BOARD_Y + BOARD_H);
+      g.lineBetween(boardX + x * cellSize, boardY, boardX + x * cellSize, boardY + boardPxH);
     }
     for (let y = 0; y <= ROWS; y++) {
-      g.lineBetween(BOARD_X, BOARD_Y + y * CELL, BOARD_X + BOARD_W, BOARD_Y + y * CELL);
+      g.lineBetween(boardX, boardY + y * cellSize, boardX + boardPxW, boardY + y * cellSize);
     }
 
-    // A slightly darker frame marks the lethal wall boundary.
-    g.lineStyle(2, INK_HEX, 0.34);
-    g.strokeRect(BOARD_X - 1, BOARD_Y - 1, BOARD_W + 2, BOARD_H + 2);
+    // Lethal wall boundary
+    const wallW = Math.max(2, Math.round(cellSize * 0.08));
+    g.lineStyle(wallW, INK_HEX, 0.38);
+    g.strokeRect(boardX + 1, boardY + 1, boardPxW - 2, boardPxH - 2);
 
     // Subtle LCD scanlines
-    g.lineStyle(1, INK_HEX, 0.035);
-    for (let y = 94; y < 405; y += 3) {
-      g.lineBetween(74, y, 406, y);
+    const scanStep = Math.max(3, Math.round(cellSize / 5));
+    g.lineStyle(1, INK_HEX, 0.03);
+    for (let y = boardY + 2; y < boardY + boardPxH; y += scanStep) {
+      g.lineBetween(boardX + 3, y, boardX + boardPxW - 3, y);
     }
+  }
 
-    // HUD separator
-    g.lineStyle(1, MID_HEX, 0.48);
-    for (let x = 82; x < 398; x += 8) {
-      g.lineBetween(x, 129, Math.min(x + 4, 398), 129);
+  private applyTextResolution(layer: Phaser.GameObjects.Container, resolution: number): void {
+    for (const child of layer.list) {
+      if (child instanceof Phaser.GameObjects.Text) {
+        child.setResolution(resolution);
+      } else if (child instanceof Phaser.GameObjects.Container) {
+        this.applyTextResolution(child, resolution);
+      }
     }
-
-    this.scoreText = this.makeText('SCORE 0000', 14, INK_STR, { originX: 0, originY: 0.5 });
-    this.scoreText.setPosition(82, 113);
-    this.stage.add(this.scoreText);
-
-    this.highText = this.makeText('HIGH 0000', 14, INK_STR, { originX: 0.5, originY: 0.5 });
-    this.highText.setPosition(240, 113);
-    this.stage.add(this.highText);
-
-    this.levelText = this.makeText('LV --', 14, INK_STR, { originX: 1, originY: 0.5 });
-    this.levelText.setPosition(398, 113);
-    this.stage.add(this.levelText);
-
-    this.footerText = this.makeText('ARROWS/WASD · SWIPE · P PAUSE · M SOUND', 11, INK_STR, {
-      originX: 0.5,
-      originY: 0.5,
-      alpha: 0.85
-    });
-    this.footerText.setPosition(240, 384);
-    this.stage.add(this.footerText);
   }
 
   // ---------------------------------------------------------------------------
-  // Title / pause / game-over layers (all live inside the board rectangle)
+  // HUD, title, pause and game-over UI
   // ---------------------------------------------------------------------------
 
+  private createHeader(): void {
+    this.scoreText = this.makeText('SCORE 0000', 18, LCD_STR, { originX: 0.5, originY: 0.5 }).setDepth(7);
+    this.highText = this.makeText('HIGH 0000', 18, LCD_STR, { originX: 0.5, originY: 0.5 }).setDepth(7);
+    this.levelText = this.makeText('LV --', 18, LCD_STR, { originX: 0.5, originY: 0.5 }).setDepth(7);
+    this.speedText = this.makeText('CLASSIC', 18, LIGHT, {
+      originX: 0.5,
+      originY: 0.5,
+      letterSpacing: 1
+    }).setDepth(7);
+  }
+
+  private createFooter(): void {
+    this.footerText = this.makeText(
+      'ARROWS / WASD TURN  ·  ENTER START / PAUSE  ·  P PAUSE  ·  M SOUND  ·  F FULLSCREEN',
+      13,
+      '#6f9480',
+      { originX: 0.5, originY: 0.5 }
+    ).setDepth(7);
+  }
+
   private createTitleLayer(): void {
-    const layer = this.add.container(BOARD_X, BOARD_Y);
-    this.stage.add(layer);
+    const layer = this.add.container(0, 0).setDepth(6);
     this.titleLayer = layer;
 
     const bg = this.add.rectangle(BOARD_W / 2, BOARD_H / 2, BOARD_W, BOARD_H, LCD_HEX, 1);
     layer.add(bg);
 
-    const top = this.makeText('NOKIA CLASSIC', 10, MID, {
+    const top = this.makeText('RETRO ARCADE', 10, MID, {
       originX: 0.5,
       originY: 0.5,
       letterSpacing: 2
@@ -526,8 +540,7 @@ export class SnakeScene extends Phaser.Scene {
   }
 
   private createPauseLayer(): void {
-    const layer = this.add.container(BOARD_X, BOARD_Y);
-    this.stage.add(layer);
+    const layer = this.add.container(0, 0).setDepth(6);
     this.pauseLayer = layer;
 
     const bg = this.add.rectangle(BOARD_W / 2, BOARD_H / 2, BOARD_W, BOARD_H, INK_HEX, 0.9);
@@ -575,8 +588,7 @@ export class SnakeScene extends Phaser.Scene {
   }
 
   private createOverLayer(): void {
-    const layer = this.add.container(BOARD_X, BOARD_Y);
-    this.stage.add(layer);
+    const layer = this.add.container(0, 0).setDepth(6);
     this.overLayer = layer;
 
     const bg = this.add.rectangle(BOARD_W / 2, BOARD_H / 2, BOARD_W, BOARD_H, LCD_HEX, 0.94);
@@ -653,106 +665,101 @@ export class SnakeScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------------------
-  // On-screen controls
+  // Mobile controller panel (virtual 320 x 196, scaled to fit)
   // ---------------------------------------------------------------------------
 
   private createControls(): void {
-    const heading = this.makeText('— CONTROLS —', 10, '#4f735e', {
-      originX: 0.5,
-      originY: 0.5,
-      letterSpacing: 2
-    });
-    heading.setPosition(240, 613);
-    this.stage.add(heading);
+    this.controlsRoot = this.add.container(0, 0).setDepth(8);
 
     const pressDir = (dir: Direction) => () => this.handleDirection(dir);
 
     this.makePadButton({
-      x: 136,
-      y: 655,
+      x: 92,
+      y: 44,
       w: 74,
       h: 50,
       icon: 'arrow_up',
+      parent: this.controlsRoot,
       onPress: pressDir('up')
     });
     this.makePadButton({
-      x: 72,
-      y: 712,
+      x: 28,
+      y: 101,
       w: 54,
       h: 60,
       icon: 'arrow_left',
+      parent: this.controlsRoot,
       onPress: pressDir('left')
     });
     this.makePadButton({
-      x: 136,
-      y: 712,
+      x: 92,
+      y: 101,
       w: 60,
       h: 60,
       label: 'OK',
       labelSize: 11,
       labelColor: LCD_STR,
+      parent: this.controlsRoot,
       onPress: () => this.handlePrimary()
     });
     this.makePadButton({
-      x: 200,
-      y: 712,
+      x: 156,
+      y: 101,
       w: 54,
       h: 60,
       icon: 'arrow_right',
+      parent: this.controlsRoot,
       onPress: pressDir('right')
     });
     this.makePadButton({
-      x: 136,
-      y: 769,
+      x: 92,
+      y: 158,
       w: 74,
       h: 50,
       icon: 'arrow_down',
+      parent: this.controlsRoot,
       onPress: pressDir('down')
     });
 
     // Big thumb-friendly OK button
     this.makePadButton({
-      x: 360,
-      y: 672,
+      x: 266,
+      y: 60,
       w: 80,
       h: 80,
       circle: true,
       label: 'OK',
       labelSize: 20,
       labelColor: LCD_STR,
+      parent: this.controlsRoot,
       onPress: () => this.handlePrimary()
     });
 
     this.makePadButton({
-      x: 360,
-      y: 741,
+      x: 266,
+      y: 124,
       w: 92,
       h: 32,
       radius: 11,
       label: 'MENU',
       labelSize: 12,
       labelColor: '#d4dfe9',
+      parent: this.controlsRoot,
       onPress: () => this.handleMenu()
     });
 
     this.soundBtn = this.makePadButton({
-      x: 360,
-      y: 785,
+      x: 266,
+      y: 166,
       w: 92,
       h: 32,
       radius: 11,
       label: 'SOUND ON',
       labelSize: 11,
       labelColor: '#d4dfe9',
+      parent: this.controlsRoot,
       onPress: () => this.toggleMute()
     });
-
-    const hint = this.makeText('SWIPE OR D-PAD TO TURN  ·  MENU TO QUIT', 10, '#6f9480', {
-      originX: 0.5,
-      originY: 0.5
-    });
-    hint.setPosition(240, 824);
-    this.stage.add(hint);
   }
 
   private makePadButton(cfg: PadButtonConfig): Phaser.GameObjects.Container {
@@ -767,17 +774,17 @@ export class SnakeScene extends Phaser.Scene {
         const r = w / 2;
         g.fillStyle(0x03070a, 0.85);
         g.fillCircle(0, 4, r);
-        g.fillStyle(pressed ? 0x16232e : 0x2b3a49, 1);
+        g.fillStyle(pressed ? 0x16232e : 0x22402c, 1);
         g.fillCircle(0, 0, r - 2);
-        g.lineStyle(3, pressed ? LCD_HEX : 0x4a5e72, 1);
+        g.lineStyle(3, pressed ? LCD_HEX : 0x4f8f5a, 1);
         g.strokeCircle(0, 0, r - 2);
       } else {
         const r = cfg.radius ?? 12;
         g.fillStyle(0x03070a, 0.85);
         g.fillRoundedRect(-w / 2, -h / 2 + 4, w, h, r);
-        g.fillStyle(pressed ? 0x16232e : 0x2b3a49, 1);
+        g.fillStyle(pressed ? 0x16232e : 0x22382a, 1);
         g.fillRoundedRect(-w / 2, -h / 2, w, h - 4, r);
-        g.lineStyle(2, pressed ? LCD_HEX : 0x43576a, 1);
+        g.lineStyle(2, pressed ? LCD_HEX : 0x3f6d4b, 1);
         g.strokeRoundedRect(-w / 2, -h / 2, w, h - 4, r);
       }
     };
@@ -814,7 +821,7 @@ export class SnakeScene extends Phaser.Scene {
     container.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, release);
     container.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, release);
 
-    this.stage.add(container);
+    cfg.parent.add(container);
     return container;
   }
 
@@ -860,7 +867,6 @@ export class SnakeScene extends Phaser.Scene {
     this.highScore = loadHighScore(this.speed);
     this.refreshTitle();
     this.updateHud();
-    this.updateSoftLabels();
     this.updateSoundLabel();
     if (!initial) this.synth.uiMove();
   }
@@ -899,8 +905,7 @@ export class SnakeScene extends Phaser.Scene {
 
   private changeSpeed(step: number): void {
     if (this.status !== 'title') return;
-    const next = cycleSpeed(this.speed, step);
-    this.selectSpeed(next);
+    this.selectSpeed(cycleSpeed(this.speed, step));
   }
 
   private startGame(): void {
@@ -923,11 +928,9 @@ export class SnakeScene extends Phaser.Scene {
     this.pauseLayer.setVisible(false);
     this.overLayer.setVisible(false);
 
-    this.foodImage.setVisible(true);
     this.positionFood();
     this.renderSnake();
     this.updateHud();
-    this.updateSoftLabels();
   }
 
   private pauseGame(): void {
@@ -938,7 +941,6 @@ export class SnakeScene extends Phaser.Scene {
     this.pauseScoreText.setText(`SCORE  ${formatScore(this.logic.score, 4)}`);
     this.pauseLayer.setVisible(true);
     this.updateHud();
-    this.updateSoftLabels();
     this.synth.pause();
   }
 
@@ -949,7 +951,6 @@ export class SnakeScene extends Phaser.Scene {
     this.swipe = null;
     this.tickAccumulator = 0;
     this.pauseLayer.setVisible(false);
-    this.updateSoftLabels();
     this.synth.resume();
   }
 
@@ -959,7 +960,6 @@ export class SnakeScene extends Phaser.Scene {
     this.tickAccumulator = 0;
     this.swipe = null;
     this.foodImage.setVisible(false);
-    this.updateSoftLabels();
     this.synth.death();
     this.flashBoard(0.5, 2, 70);
     this.tweens.add({
@@ -1007,7 +1007,6 @@ export class SnakeScene extends Phaser.Scene {
 
     this.overLayer.setVisible(true);
     this.updateHud();
-    this.updateSoftLabels();
   }
 
   private handlePrimary(): void {
@@ -1065,16 +1064,7 @@ export class SnakeScene extends Phaser.Scene {
     this.scoreText.setText(`SCORE ${formatScore(score, 4)}`);
     this.highText.setText(`HIGH ${formatScore(high, 4)}`);
     this.levelText.setText(level > 0 ? `LV ${level.toString().padStart(2, '0')}` : 'LV --');
-  }
-
-  private updateSoftLabels(): void {
-    this.setButtonLabel(this.softLeftBtn, this.status === 'title' ? 'SPEED' : 'MENU');
-    let right = '...';
-    if (this.status === 'title') right = 'START';
-    else if (this.status === 'playing') right = 'PAUSE';
-    else if (this.status === 'paused') right = 'RESUME';
-    else if (this.status === 'gameover') right = 'RETRY';
-    this.setButtonLabel(this.softRightBtn, right);
+    this.speedText.setText(SPEEDS[this.speed].label);
   }
 
   private updateSoundLabel(): void {
@@ -1101,90 +1091,131 @@ export class SnakeScene extends Phaser.Scene {
     const snake = this.logic.snake;
     if (snake.length === 0) return;
 
-    const cx = (cell: { x: number; y: number }): number => BOARD_X + cell.x * CELL + CELL / 2;
-    const cy = (cell: { x: number; y: number }): number => BOARD_Y + cell.y * CELL + CELL / 2;
+    const cell = this.cellSize;
+    const bx = this.boardX;
+    const by = this.boardY;
+    const s = cell / 16;
 
-    // First draw connectors under the blocks so the snake reads as one
-    // continuous Nokia-style line with rounded corners.
+    const cx = (c: { x: number; y: number }): number => bx + c.x * cell + cell / 2;
+    const cy = (c: { x: number; y: number }): number => by + c.y * cell + cell / 2;
+
+    const inset = Math.max(2, Math.round(2 * s));
+    const bodySize = cell - inset * 2;
+    const radius = Math.max(2, Math.round(3 * s));
+
+    // Connectors under the blocks make the snake read as one continuous line.
     g.fillStyle(INK_HEX, 1);
     for (let i = 1; i < snake.length; i++) {
       const a = snake[i - 1];
       const b = snake[i];
       const ax = cx(a);
       const ay = cy(a);
-      const bx = cx(b);
-      const by = cy(b);
-      if (ax === bx) {
-        g.fillRect(ax - 6, Math.min(ay, by), 12, Math.abs(ay - by));
+      const ax2 = cx(b);
+      const ay2 = cy(b);
+      if (ax === ax2) {
+        g.fillRect(ax - Math.round(bodySize / 2), Math.min(ay, ay2), bodySize, Math.abs(ay2 - ay));
       } else {
-        g.fillRect(Math.min(ax, bx), ay - 6, Math.abs(ax - bx), 12);
+        g.fillRect(Math.min(ax, ax2), ay - Math.round(bodySize / 2), Math.abs(ax2 - ax), bodySize);
       }
     }
 
     // Body blocks, tail to neck. The tail gets a smaller cap.
+    const tailInset = Math.max(3, Math.round(3 * s));
+    const tailSize = cell - tailInset * 2;
     for (let i = snake.length - 1; i >= 1; i--) {
-      const cell = snake[i];
-      const x = BOARD_X + cell.x * CELL;
-      const y = BOARD_Y + cell.y * CELL;
+      const c = snake[i];
+      const x = bx + c.x * cell;
+      const y = by + c.y * cell;
       const isTail = i === snake.length - 1 && snake.length > 3;
-      const inset = isTail ? 3 : 2;
-      const size = CELL - inset * 2;
-      g.fillRoundedRect(x + inset, y + inset, size, size, isTail ? 2 : 3);
+      if (isTail) {
+        g.fillRoundedRect(x + tailInset, y + tailInset, tailSize, tailSize, Math.max(2, Math.round(2 * s)));
+      } else {
+        g.fillRoundedRect(x + inset, y + inset, bodySize, bodySize, radius);
+      }
     }
 
     // Head, drawn last so its eyes stay readable.
     const head = snake[0];
-    const hx = BOARD_X + head.x * CELL;
-    const hy = BOARD_Y + head.y * CELL;
-    g.fillRoundedRect(hx + 1, hy + 1, CELL - 2, CELL - 2, 4);
+    const hx = bx + head.x * cell;
+    const hy = by + head.y * cell;
+    const headInset = Math.max(1, Math.round(1 * s));
+    const headSize = cell - headInset * 2;
+    g.fillRoundedRect(hx + headInset, hy + headInset, headSize, headSize, Math.max(3, Math.round(4 * s)));
 
+    const eye = Math.max(2, Math.round(3 * s));
+    const tongueW = Math.max(3, Math.round(4 * s));
+    const tongueT = Math.max(2, Math.round(2 * s));
     g.fillStyle(LCD_HEX, 1);
     switch (this.logic.dir) {
       case 'right':
-        g.fillRect(hx + 10, hy + 5, 3, 3);
-        g.fillRect(hx + 10, hy + 10, 3, 3);
+        g.fillRect(hx + Math.round(10 * s), hy + Math.round(5 * s), eye, eye);
+        g.fillRect(hx + Math.round(10 * s), hy + Math.round(10 * s), eye, eye);
         g.fillStyle(INK_HEX, 1);
-        g.fillRect(hx + CELL - 1, hy + 7, 4, 2);
+        g.fillRect(hx + cell - Math.round(1 * s), hy + Math.round(7 * s), tongueW, tongueT);
         break;
       case 'left':
-        g.fillRect(hx + 3, hy + 5, 3, 3);
-        g.fillRect(hx + 3, hy + 10, 3, 3);
+        g.fillRect(hx + Math.round(3 * s), hy + Math.round(5 * s), eye, eye);
+        g.fillRect(hx + Math.round(3 * s), hy + Math.round(10 * s), eye, eye);
         g.fillStyle(INK_HEX, 1);
-        g.fillRect(hx - 3, hy + 7, 4, 2);
+        g.fillRect(hx - Math.round(3 * s), hy + Math.round(7 * s), tongueW, tongueT);
         break;
       case 'up':
-        g.fillRect(hx + 4, hy + 3, 3, 3);
-        g.fillRect(hx + 9, hy + 3, 3, 3);
+        g.fillRect(hx + Math.round(4 * s), hy + Math.round(3 * s), eye, eye);
+        g.fillRect(hx + Math.round(9 * s), hy + Math.round(3 * s), eye, eye);
         g.fillStyle(INK_HEX, 1);
-        g.fillRect(hx + 7, hy - 3, 2, 4);
+        g.fillRect(hx + Math.round(7 * s), hy - Math.round(3 * s), tongueT, tongueW);
         break;
       case 'down':
-        g.fillRect(hx + 4, hy + 10, 3, 3);
-        g.fillRect(hx + 9, hy + 10, 3, 3);
+        g.fillRect(hx + Math.round(4 * s), hy + Math.round(10 * s), eye, eye);
+        g.fillRect(hx + Math.round(9 * s), hy + Math.round(10 * s), eye, eye);
         g.fillStyle(INK_HEX, 1);
-        g.fillRect(hx + 7, hy + CELL - 1, 2, 4);
+        g.fillRect(hx + Math.round(7 * s), hy + cell - Math.round(1 * s), tongueT, tongueW);
         break;
     }
   }
 
   private positionFood(): void {
     const food = this.logic.food;
-    if (!food) {
+    const visible = !!food && (this.status === 'playing' || this.status === 'paused');
+    if (!food || !visible) {
       this.foodImage.setVisible(false);
       return;
     }
     this.foodImage.setVisible(true);
-    this.foodImage.setPosition(BOARD_X + food.x * CELL + CELL / 2, BOARD_Y + food.y * CELL + CELL / 2);
+    this.foodImage.setPosition(
+      this.boardX + food.x * this.cellSize + this.cellSize / 2,
+      this.boardY + food.y * this.cellSize + this.cellSize / 2
+    );
+  }
+
+  private setupFoodTween(): void {
+    if (this.foodTween) {
+      this.foodTween.stop();
+      this.foodTween = undefined;
+    }
+    const base = this.foodBaseScale;
+    this.foodImage.setScale(base);
+    this.foodTween = this.tweens.add({
+      targets: this.foodImage,
+      scaleX: base * 1.08,
+      scaleY: base * 1.08,
+      duration: 480,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut'
+    });
   }
 
   private spawnBurst(cellX: number, cellY: number): void {
-    const cx = BOARD_X + cellX * CELL + CELL / 2;
-    const cy = BOARD_Y + cellY * CELL + CELL / 2;
+    const cell = this.cellSize;
+    const cx = this.boardX + cellX * cell + cell / 2;
+    const cy = this.boardY + cellY * cell + cell / 2;
+    const imgScale = Math.max(1, (cell / 16) * 0.9);
     for (let i = 0; i < 8; i++) {
-      const img = this.add.image(cx, cy, 'px');
+      const img = this.add.image(cx, cy, 'px').setScale(imgScale);
       this.fxLayer.add(img);
       const angle = Math.random() * Math.PI * 2;
-      const dist = 12 + Math.random() * 16;
+      const dist = cell * (0.8 + Math.random() * 1.0);
       this.tweens.add({
         targets: img,
         x: cx + Math.cos(angle) * dist,
@@ -1199,10 +1230,10 @@ export class SnakeScene extends Phaser.Scene {
 
   private flashBoard(alpha: number, repeat = 0, duration = 90): void {
     const flash = this.add.rectangle(
-      BOARD_X + BOARD_W / 2,
-      BOARD_Y + BOARD_H / 2,
-      BOARD_W,
-      BOARD_H,
+      this.boardX + this.boardPxW / 2,
+      this.boardY + this.boardPxH / 2,
+      this.boardPxW,
+      this.boardPxH,
       LCD_HEX,
       0
     );
@@ -1270,7 +1301,7 @@ export class SnakeScene extends Phaser.Scene {
 
     const dx = pointer.x - start.x;
     const dy = pointer.y - start.y;
-    const threshold = 16 * this.stageScale;
+    const threshold = Math.max(12, this.cellSize * 0.55);
 
     if (Math.max(Math.abs(dx), Math.abs(dy)) >= threshold) {
       const horizontal = Math.abs(dx) >= Math.abs(dy);

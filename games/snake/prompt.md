@@ -14,3 +14,9 @@ Verbatim, from the Pi session that built this game
 > Yeah, remove the code that it wrote.
 
 > And start from zero.
+
+> Run it locally so I can play it.
+
+> Is it normal that the game gets faster when I'm in classic?
+
+> Okay, fine.Leave it as it is. Can you remove the Nokia-like this whole layout and make the whole game full page? But also add controllers for when it's in mobile view.
