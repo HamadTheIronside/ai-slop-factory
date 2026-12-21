@@ -38,6 +38,7 @@ export interface SpeedConfig {
   blurb: string;
   startMs: number;
   minMs: number;
+  // Milliseconds shaved off the tick for every level gained (every 5 apples).
   stepMs: number;
 }
 
@@ -47,24 +48,24 @@ export const SPEEDS: Record<SpeedId, SpeedConfig> = {
     label: 'CLASSIC',
     blurb: 'ORIGINAL PACE',
     startMs: 180,
-    minMs: 75,
-    stepMs: 5
+    minMs: 120,
+    stepMs: 8
   },
   fast: {
     id: 'fast',
     label: 'FAST',
     blurb: 'QUICK REFLEXES',
-    startMs: 125,
-    minMs: 60,
-    stepMs: 4
+    startMs: 130,
+    minMs: 90,
+    stepMs: 6
   },
   insane: {
     id: 'insane',
     label: 'INSANE',
     blurb: 'NO MERCY',
-    startMs: 88,
-    minMs: 45,
-    stepMs: 3
+    startMs: 95,
+    minMs: 70,
+    stepMs: 5
   }
 };
 

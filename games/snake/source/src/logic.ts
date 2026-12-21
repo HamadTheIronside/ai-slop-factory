@@ -81,7 +81,7 @@ export class SnakeGame {
 
   get tickMs(): number {
     const cfg = SPEEDS[this.speedId];
-    return Math.max(cfg.minMs, cfg.startMs - this.foodEaten * cfg.stepMs);
+    return Math.max(cfg.minMs, cfg.startMs - (this.level - 1) * cfg.stepMs);
   }
 
   queueTurn(direction: Direction): boolean {
